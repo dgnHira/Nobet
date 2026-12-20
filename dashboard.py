@@ -12,7 +12,7 @@ import numpy as np
 import sim
 
 ROOT = Path(__file__).resolve().parent
-METHODS = dict(zip(sim.METHODS, ('Sabit rota', 'Rastgele', 'Yalızca risk', 'Aralıklı risk', 'Yalızca gözetim yaşı', 'Ağırlıklı toplam', 'Risk ve Gözetim Yaşı', 'NÖBET - Adaptif Gözetim')))
+METHODS = dict(zip(sim.METHODS, ('Sabit rota', 'Rastgele', 'Yalnızca risk', 'Aralıklı risk', 'Yalnızca gözetim yaşı', 'Ağırlıklı toplam', 'Risk ve Gözetim Yaşı', 'NÖBET – Adaptif Gözetim')))
 # Başlangıç, alt ve üst sınır, artış, kullanıcı etiketi
 FIELDS = {
     "n_drones": (3, 1, 12, 1, "İHA sayısı"),
@@ -51,6 +51,8 @@ def snapshot(local):
     active = np.flatnonzero(state==1)
     count = len(fires)
     n = len(detected)
+    if len({f["id"] for f in detected}) != n or any(f["by"] not in ("uav", "external") for f in detected):
+        raise ValueError("Tespit kimliği veya kaynağı tutarsız")
     end = now if local["k"]+1 < local["steps"] else local["steps"]*local["dt"]
     return dict(t=int(now),pos=local["pos"].round(4).tolist(),bat=local["bat"].round(3).tolist(),
         mode=["hold" if i in local["held"] else mode for i,mode in enumerate(local["mode"])],
@@ -155,14 +157,17 @@ def library():
                   key=="statistics" and r["experiment"]=="main" or
                   key=="effects" and r["method"]=="hazard_age" and r["metric"]=="total_share"]
         data[key]=rows
+    charts=ROOT/"ui"/"charts"
     data["figures"]={p.name:base64.b64encode(p.read_bytes()).decode("ascii")
-                     for p in sorted((ROOT/"figures").glob("*.png"))}
+                     for p in sorted(charts.glob("[0-9]*.png"))}
     data.update(fields=FIELDS,methods=METHODS,defaults=DEFAULT)
     adaptive=ROOT/"results"/"adaptive"
     for key in ("statistics","paired"):
         path=adaptive/(key+".csv")
         data["adaptive_"+key]=list(csv.DictReader(path.open(encoding="utf-8",newline=""))) if path.exists() else []
-    fig=adaptive/"tespit_sigma.png"
+    with (adaptive/"runs.csv").open(encoding="utf-8-sig",newline="") as file:
+        data["adaptive_count"]=sum(1 for _ in csv.DictReader(file))
+    fig=charts/"tespit_sigma.png"
     data["adaptive_figure"]=base64.b64encode(fig.read_bytes()).decode("ascii") if fig.exists() else None
     return data
 

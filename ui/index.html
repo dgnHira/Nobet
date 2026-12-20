@@ -23,15 +23,20 @@
 <div class="workspace">
 <div class="headline"><div><h1>Gözetim merkezi</h1><div id="params"></div></div>
 <div class="switch" id="layers"><button data-layer="fire" class="sel"><i data-icon="flame"></i>Yangın</button><button data-layer="risk">Risk</button><button data-layer="age">Gözetim yaşı</button></div></div>
+<p class="context">Yalnızca seçili senaryo · Başlangıç 06.00 · NÖBET her senaryoda üstün değildir. Toplam tespit, İHA ve dış kaynakları birlikte kapsar.</p>
 <div class="maps" id="maps"></div>
 <div class="legend" id="legend"></div>
-<div class="playbar"><button id="toggle" title="Oynat veya duraklat"></button><button id="reset" aria-label="Sıfırla" title="Sıfırla"><i data-icon="reset"></i></button><div class="clock"><strong id="time"></strong><small id="day"></small></div>
+<div class="playbar"><button id="toggle" title="Oynat veya duraklat"></button><button id="reset" aria-label="Sıfırla" title="Sıfırla"><i data-icon="reset"></i></button><div class="clock"><small>Senaryo saati</small><strong id="time"></strong><small id="day"></small></div>
 <input type="range" id="timeline" min="0" value="0" aria-label="Zaman çizelgesi">
 <span id="elapsed"></span><button id="speed" title="Oynatma hızını değiştir">1×</button></div>
 <div class="notice"><i data-icon="info"></i>Gerçek yangın konumlarını izleyici görür. Planlayıcı tespit öncesinde bu konumları bilmez.</div>
+<div id="benchmark" class="card"></div>
+<details class="guide"><summary>Terimler ve planlayıcının bildikleri</summary>
+<p>Planlayıcı gerçek risk hatasını, gizli yangın konumlarını veya gelecekteki ateşlemeleri bilmez.</p>
+<dl id="terms"></dl></details>
 <div id="detail"><div class="tabs"><button data-tab="fleet" class="sel">İHA filosu</button><button data-tab="metrics">Performans</button><button data-tab="decisions">Karar gerekçesi</button><button data-tab="log">Olay günlüğü</button></div><div id="content"></div></div>
 </div></section>
 <section id="science" hidden></section><section id="about" hidden></section>
 </main>
-<footer>NÖBET <span>Daha çok İHA değil, daha akıllı nöbet.</span><b>TEAM404</b></footer>
+<footer>NÖBET <span>Daha akıllı gözetim, daha erken tespit.</span><b>TEAM404</b></footer>
 <script src="./app.js"></script></body></html>

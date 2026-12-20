@@ -11,7 +11,7 @@ $$('[data-icon]').forEach(x=>x.innerHTML=icon(x.dataset.icon));
 const embedded=window.parent!==window;
 function post(type,fields={}){parent.postMessage({isStreamlitMessage:true,type:'streamlit:'+type,...fields},'*')}
 let lib,run,id,idx=0,layer='fire',page='live',tab='fleet',playing=false,timer,speed=1,busy=false,ready=false;
-const labels=['Gerçekleşen yangın','Tespit edilen','İHA ile tespit','Henüz tespitsiz','Toplam tespit (%)','Sansürlü gecikme (dk)','Tespitte aktif alan (km²)','Etkilenen alan (km²)','Yüksek risk gözetim yaşı (dk)','Enerji (eşdeğer dk)','Uçuş (km)','Hava sahası ihlali','Zorunlu iniş'];
+const labels=['Gerçekleşen yangın','Toplam tespit','İHA ile tespit','Henüz tespitsiz','Toplam tespit (%)','Sansürlü tespit gecikmesi (dk)','Tespitte aktif alan (km²)','Etkilenen alan (km²)','Yüksek risk gözetim yaşı (dk)','Enerji (eşdeğer dk)','Uçuş (km)','Hava sahası ihlali','Zorunlu iniş','Dış kaynaklı tespit'];
 const modes={idle:'Beklemede',fly:'Hedefe uçuş',scan:'Tarama',return:'Üsse dönüş',verify:'Alarm kontrolü',charge:'Şarj',hold:'Yerde bekleme',grounded:'Zorunlu iniş'};
 const num=(v,n=1)=>v==null||v===''||!Number.isFinite(+v)?'—':(+v).toLocaleString('tr-TR',{maximumFractionDigits:n,minimumFractionDigits:n});
 const pad=n=>String(n).padStart(2,'0'), cell=c=>c<0?'—':Math.floor(c/10)+', '+c%10;
@@ -21,9 +21,34 @@ const timeNow=()=>idx===last()?1440:idx*run.dt;
 const heading=i=>'<span class="sideTag '+(i?'orange':'')+'">'+(i?'B':'A')+'</span> '+name(run.runs[i].method);
 function table(headers,rows){return '<div class="scroll"><table><thead><tr>'+headers.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr class="'+(row[0]==='NÖBET'?'best':'')+'">'+row.map(v=>'<td>'+v+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'}
 function kpis(pairs){return '<div class="kpis">'+pairs.map(([label,v,c])=>'<div><b style="color:'+(c||'inherit')+'">'+v+'</b><span>'+label+'</span></div>').join('')+'</div>'}
+const glossary={
+ seed:'Aynı senaryonun tekrar üretilebilmesini sağlayan başlangıç değeri.',
+ risk_sigma:'Simülasyondaki risk tahmininin hata düzeyi.',
+ planning_sigma:'Algoritmaya dışarıdan verilen belirsizlik tahmini. Gerçek hata planlayıcıya verilmez.',
+ external_rate:'İHA dışındaki kaynaklardan gerçekleşen yangın tespiti.',
+ 'Gözetim yaşı':'Bir bölgenin son kontrolünden beri geçen süre.',
+ 'Sansürlü tespit gecikmesi':'Tespit edilemeyen yangınlarda gözlem sonuna kadar geçen zamanı da hesaba katan gecikme ölçüsü.',
+ 'Güven aralığı':'Hesaplanan farkın istatistiksel belirsizliğini gösteren aralık.',
+ 'Yüzde puan':'İki yüzde değeri arasındaki mutlak fark.'
+};
+function benchmark(){
+ $('#terms').innerHTML=Object.entries(glossary).map(([k,v])=>`<dt>${lib.fields[k]?.[4]||k}</dt><dd>${v}</dd>`).join('');
+ const stat=(policy,metric)=>lib.adaptive_statistics.find(r=>+r.sigma===1&&r.policy===policy&&r.metric===metric);
+ const base=stat('fixed','total_share'), current=stat('adaptive_nobet','total_share');
+ if(!base||!current){$('#benchmark').textContent='Adaptif arşiv yüklenemedi.';return}
+ const delay=m=>+stat(m,'mean_delay_censored_min').mean;
+ const diff=current.mean-base.mean;
+ const bar=r=>`<div class="share"><span>${name(r.policy)}</span><meter min="0" max="100" value="${r.mean}"></meter><b>%${num(r.mean,2)}</b></div>`;
+ $('#benchmark').innerHTML=`<div class="eyebrow">ADAPTİF ARŞİV · CANLI AYARLARDAN BAĞIMSIZ</div>
+ <h2>${current.n} Bağımsız Senaryonun Ortalama Sonuçları</h2>
+ <p>3 İHA · 100 km² sentetik orman · 24 saat · σ = 1 · Toplam tespit oranı (İHA + dış kaynak)</p>
+ ${bar(base)}${bar(current)}
+ <p>Mutlak fark <b>+${num(diff,2)} yüzde puan</b> · Göreli artış <b>≈ %${num(100*diff/base.mean)}</b> · Sansürlü tespit gecikmesinde azalma <b>${num(delay('fixed')-delay('adaptive_nobet'),2)} dk</b> · NÖBET ile tespit edilemeyen <b>%${num(100-current.mean,2)}</b></p>`;
+}
 function controls(){
+ benchmark();
  for(let k of ['left','right']) $('#'+k).innerHTML=Object.entries(lib.methods).map(([m,t])=>'<option value="'+m+'">'+t+'</option>').join('');
- $('#fields').innerHTML=Object.entries(lib.fields).map(([k,[v,min,max,step,title]])=>'<label>'+title+(k==='seed'?'':'<output id="val_'+k+'"></output>')+'<input required id="'+k+'" type="'+(k==='seed'?'number':'range')+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('');
+ $('#fields').innerHTML=Object.entries(lib.fields).map(([k,[v,min,max,step,title]])=>'<label title="'+(glossary[k]||'')+'">'+title+(k==='seed'?'':'<output id="val_'+k+'"></output>')+'<input required id="'+k+'" type="'+(k==='seed'?'number':'range')+'" min="'+min+'" max="'+max+'" step="'+step+'"></label>').join('');
  $('#maps').innerHTML=[0,1].map(i=>'<article class="mapCard"><div class="mapTitle"></div><div class="mapbox"><canvas aria-label="Gözetim haritası '+(i+1)+'"></canvas><div hidden class="hint"></div></div><div class="counts"></div></article>').join('');
  $$('.mapbox canvas').forEach((el,i)=>{
    el.onpointermove=e=>{let [w,h]=el.grid, x=Math.floor((e.offsetX-24)/w),y=Math.floor((e.offsetY-18)/h),c=y*10+x;
@@ -147,13 +172,13 @@ function render(){
  if(!run||page!=='live')return;
  let tm=timeNow();
  $('#toggle').innerHTML=icon(playing?'pause':'play')+(playing?'Duraklat':idx===last()?'Yeniden':idx?'Devam et':'Oynat');
- $('#timeline').value=idx;$('#time').textContent=clock(tm);$('#day').textContent=tm+run.hour*60>=1440?'2. gün':'1. gün';
- $('#elapsed').textContent=pad(Math.floor(tm/60))+':'+pad(tm%60)+' / 24:00';
+ $('#timeline').value=idx;$('#time').textContent=clock(tm).replace(':','.');$('#day').textContent=tm+run.hour*60>=1440?'2. gün':'1. gün';
+ $('#elapsed').innerHTML='<small>Geçen simülasyon süresi</small>'+Math.floor(tm/60)+' saat '+(tm%60?tm%60+' dk ':'')+'/ 24 saat';
  $$('.mapCard').forEach((card,i)=>{
    const r=run.runs[i],f=frame(r),v=f.values;
    card.querySelector('.mapTitle').innerHTML=heading(i)+'<small><em class="dot"></em>'+(playing?'Oynatılıyor':idx===last()?'Tamamlandı':idx?'Duraklatıldı':'Hazır')+'</small>';
    draw(card.querySelector('canvas'),r,i);
-   card.querySelector('.counts').innerHTML=kpis([['Yangın',v[0]],['Tespit',v[1],'#a2e3bc'],['Tespitsiz',v[3],'#ffad70'],['Tespit oranı',v[4]===null?'—':'%'+num(v[4])]]);
+   card.querySelector('.counts').innerHTML=kpis([['Gerçekleşen yangın',v[0]],['İHA ile tespit',v[2]],['Dış kaynaklı tespit',v[1]-v[2]],['Toplam tespit',v[1],'#a2e3bc'],['Tespit edilemeyen',v[3],'#ffad70'],['Toplam tespit oranı',v[4]===null?'—':'%'+num(v[4],2)]]);
  });
  const sw=(c,text)=>'<span><b class="swatch" style="background:'+c+'"></b>'+text+'</span>';
  $('#legend').innerHTML=(layer==='fire'?sw('#337558','Orman')+sw('#704f40','Yanmış'):'<span>'+(layer==='age'?'Yaş · 0':'Risk payı · %0')+'<b style="width:68px;height:10px;background:linear-gradient(90deg,'+palette.join(',')+')"></b>'+(layer==='age'?'720+ dk':'%'+num(100*Math.max(...run.risk),2))+'</span>')+
@@ -182,12 +207,16 @@ function eventLine(e){
  };
  return '<div class="entry"><time>'+clock(e.t)+'</time>'+txt[e.kind]+'</div>'
 }
+function performanceValues(r){
+ const v=frame(r).values;
+ return [...v,v[1]-v[2]];
+}
 function details(){
  const el=$('#content'),now=timeNow();
  if(tab==='metrics'){
-   el.innerHTML=table(['Geçerli koşu',...run.runs.map(r=>name(r.method))],labels.map((l,j)=>[l,...run.runs.map(r=>num(frame(r).values[j],j<4||j>10?0:2))]))+
+   el.innerHTML=table(['Geçerli koşu',...run.runs.map(r=>name(r.method))],labels.map((l,j)=>[l,...run.runs.map(r=>num(performanceValues(r)[j],j<4||j>10?0:2))]))+
    '<p>Gecikme, henüz tespit edilmeyenler için ateşlemeden izlenen ana kadar hesaplanır. Son karede 24 saatlik gözlem sonu kullanılır. Aktif alan yalnız tespit edilmiş olaylara aittir. Gözetim yaşı üst %20 gerçek risk kümesinin zaman ortalamasıdır. — hesaplanamadı.</p><div class="actions"></div>';
-   downloads(el.querySelector('.actions'),()=>run.runs.map(r=>({yöntem:name(r.method),...run.params,dakika:timeNow(),...Object.fromEntries(labels.map((k,j)=>[k,frame(r).values[j]]))})),'senaryo');
+   downloads(el.querySelector('.actions'),()=>run.runs.map(r=>({yöntem:name(r.method),...run.params,dakika:timeNow(),...Object.fromEntries(labels.map((k,j)=>[k,performanceValues(r)[j]]))})),'senaryo');
    return
  }
  if(tab==='decisions'){
@@ -195,7 +224,7 @@ function details(){
    const adapt=r?.method==='adaptive_nobet';
    let choices=r?.entries.filter(e=>e.kind==='dispatch'&&e.t<=now).reverse()||[];
    let x=choices[0];
-   el.innerHTML='<h3>'+(adapt?'NÖBET 2.0 · Öncelik = Uyarlanmış risk × Gözetim yaşı':'NÖBET · Öncelik = Tahmini tehlike × Gözetim yaşı')+'</h3>'+(adapt?'<p>Uyarlanmış risk = w × tahmini risk + (1−w) / 100; w = 1 / (1 + varsayılan σ²). Gerçek hata ve planlayıcının varsayımı ayrı ayarlanabilir; gerçek yangınlar bilinmez.</p>':'')+'<p>Uygun hücreler, önceliğin yol ve tarama süreleri toplamına bölünmesiyle sıralanır. Tahmini tehlike, toplam risk içindeki paydır. Yasak güzergâhlar, dolu hedefler ve üsse dönüş enerjisi yetersiz görevler elenir.</p>'+
+   el.innerHTML='<h3>'+(adapt?'NÖBET 2.0 · Öncelik = Uyarlanmış risk × Gözetim yaşı':'Risk ve Gözetim Yaşı · Öncelik = Tahmini tehlike × Gözetim yaşı')+'</h3>'+(adapt?'<p>Uyarlanmış risk = w × tahmini risk + (1−w) / 100; w = 1 / (1 + varsayılan σ²). Gerçek hata ve planlayıcının varsayımı ayrı ayarlanabilir; gerçek yangınlar bilinmez.</p>':'')+'<p>Uygun hücreler, önceliğin yol ve tarama süreleri toplamına bölünmesiyle sıralanır. Tahmini tehlike, toplam risk içindeki paydır. Yasak güzergâhlar, dolu hedefler ve üsse dönüş enerjisi yetersiz görevler elenir.</p>'+
    (!r?'<p>NÖBET kararlarını incelemek için iki yöntemden birini NÖBET seçerek yeni bir koşu başlatın.</p>':!x?'<p>Henüz görev atanmadı.</p>':'<p class="orange"><strong>'+clock(x.t)+' · İHA-'+pad(x.i+1)+' → Hücre '+cell(x.c)+'</strong> · %'+num(100*x.effective_risk,3)+' × '+x.age+' dk / ('+num(x.travel,2)+' + '+run.scan+' dk) · Skor '+num(1000*x.effective_risk*x.age/(x.travel+run.scan),3)+' (ölçek ×1000). Dönüş ve '+run.reserve+' dk rezerv dahil '+num(x.need)+' dk gerekli, '+num(x.bat)+' dk mevcut. '+(x.age===0?'Başlangıçta yaşlar sıfırsa eşit puanlar hücre sırasıyla çözülür.':'')+'</p><div class="scroll">'+choices.map(eventLine).join('')+'</div>');
    return
  }
@@ -223,34 +252,43 @@ function science(){
  const change=['drones_12','battery','charge','sensor','airspace','ext_0.0','ext_0.0001','ext_0.002','sigma_3.0'].map(k=>{
    let r=lib.effects.find(x=>x.experiment===k);return [met(k),r.n,num(r.mean,2),num(r.low,2),num(r.high,2)]
  });
- $('#science').innerHTML='<div class="eyebrow">ARAŞTIRMA ARŞİVİ · SENTETİK VERİ</div><h1>Deneyler ve analiz</h1><p class="muted">Arşiv sonuçları geçerli simülasyon ayarlarından bağımsızdır.</p><br>'+
- kpis([['Toplam koşu',num(a.length,0)],['Yapılandırma',configs.length],['Ana deney tohumu',configs[0].seeds],['Ana deney koşusu',lib.main.length]])+
+ $('#science').innerHTML='<div class="eyebrow">ARAŞTIRMA ARŞİVİ · SENTETİK VERİ</div><h1>Temel deney arşivi</h1><p class="muted">Arşiv sonuçları geçerli simülasyon ayarlarından bağımsızdır.</p><br>'+
+ kpis([['Temel koşu',num(a.length,0)],['Yapılandırma',configs.length],['Ana deney tohumu',configs[0].seeds],['Ana deney koşusu',lib.main.length]])+
  '<div class="card"><h2>Ana deney · 3 İHA, σ = 1</h2><p>Ortalama ± %95 güven aralığı yarı genişliği · Tohumlar eşit ağırlıklı.</p>'+table(['Yöntem',...Object.values(cols)],stats)+
- '<p>Tespit olmayan '+lib.main.filter(x=>!x.mean_area_at_detection).length+' koşuda alan tanımsız. Gecikmede tespitsiz yangınlar gözlem sonuna kadar sayılır.</p><div class="actions"><select id="exportSet" aria-label="İndirilecek veri"><option value="main">Ana deney</option><option value="all_runs">Tüm simülasyonlar</option><option value="configurations">Yapılandırmalar</option><option value="statistics">Ana istatistikler</option><option value="paired">Tespit farkları</option></select><div class="actions" style="margin:0" id="downloads"></div></div></div>'+
- '<div class="card"><h2>Bilimsel grafikler</h2><div class="actions"><select aria-label="Grafik" id="chart">'+options(Object.keys(lib.figures).map((k,i)=>[k,figTitles[i]]))+'</select></div><img id="plot" alt=""></div>'+
- '<div class="card"><h2>NÖBET hangi koşullarda önde?</h2><p>Toplam tespit oranında NÖBET eksi diğer yöntem. Eşleştirilmiş %95 güven aralığı sıfırı kapsıyorsa fark belirsizdir.</p><div class="actions"><select id="condition" aria-label="Deney koşulu">'+options(pairKeys.map(k=>[k,met(k)]))+'</select></div><div id="comparison"></div></div>'+
- '<div class="card"><h2>Tek parametre değiştiğinde</h2><p>NÖBET’in aynı tohumlardaki ana koşuya göre toplam tespit farkı. Farklar yüzde puan cinsindendir.</p>'+table(['Senaryo','Tohum','Fark','Alt sınır','Üst sınır'],change)+'<p>Tam kör noktada dış tespit sıfırdır. Kısıtların kaldırılması yalnızca simülasyon içinde yapılan bir tanı deneyidir. Çoklu karşılaştırma düzeltmesi uygulanmadı.</p></div>';
+ '<p>Tespit olmayan '+lib.main.filter(x=>!x.mean_area_at_detection).length+' koşuda alan tanımsız. Gecikmede tespitsiz yangınlar gözlem sonuna kadar sayılır.</p><div class="actions"><select id="exportSet" aria-label="İndirilecek veri"><option value="main">Ana deney</option><option value="all_runs">Tüm temel koşular</option><option value="configurations">Yapılandırmalar</option><option value="statistics">Ana istatistikler</option><option value="paired">Tespit farkları</option></select><div class="actions" style="margin:0" id="downloads"></div></div></div>'+
+ '<div class="card"><h2>Bilimsel grafikler</h2><div class="actions"><select aria-label="Grafik" id="chart">'+options(Object.keys(lib.figures).map((k,i)=>[k,figTitles[i]]))+'</select></div><p>Temel algoritma = Risk ve Gözetim Yaşı (hazard_age). Adaptif yöntem bu deneylere dahil değildir.</p><img id="plot" alt=""></div>'+
+ '<div class="card"><h2>Temel algoritma hangi koşullarda önde?</h2><p>Toplam tespit oranında temel algoritma eksi diğer yöntem. Eşleştirilmiş %95 güven aralığı sıfırı kapsıyorsa fark belirsizdir.</p><div class="actions"><select id="condition" aria-label="Deney koşulu">'+options(pairKeys.map(k=>[k,met(k)]))+'</select></div><div id="comparison"></div></div>'+
+ '<div class="card"><h2>Tek parametre değiştiğinde</h2><p>Temel algoritmanın aynı tohumlardaki ana koşuya göre toplam tespit farkı. Farklar yüzde puan cinsindendir.</p>'+table(['Senaryo','Tohum','Fark','Alt sınır','Üst sınır'],change)+'<p>Tam kör noktada dış tespit sıfırdır. Kısıtların kaldırılması yalnızca simülasyon içinde yapılan bir tanı deneyidir. Çoklu karşılaştırma düzeltmesi uygulanmadı.</p></div>';
  const newer=lib.adaptive_statistics||[];
  if(newer.length){
    const sigmas=[0,.5,1,2,3];
    const policies=['fixed','risk_interval','age_only','hazard_age','adaptive_nobet'];
    const rows=sigmas.map(s=>[num(s,1),...policies.map(m=>num(newer.find(r=>+r.sigma===s&&r.policy===m&&r.metric==='total_share')?.mean,2))]);
-   const pairs=(lib.adaptive_paired||[]).filter(r=>r.candidate==='adaptive_nobet'&&r.baseline==='hazard_age'&&r.metric==='total_share').map(r=>[num(r.sigma,1),num(r.mean,2),num(r.low,2)+' / '+num(r.high,2),num(r.win_pct,1),+r.low>0?'Adaptif lehine':+r.high<0?'NÖBET lehine':'Belirsiz']);
-   $('#science').insertAdjacentHTML('afterbegin','<div class="card"><h2>NÖBET 2.0 · Bağımsız doğrulama</h2><p>100 yeni tohum (10000–10099), 5 risk-hatası değeri; aynı 3 İHA, aynı fizik, aynı dışsal ateşleme adayları. İlk arşivden ayrıdır. Planlayıcıya hata tahmini verildiği varsayılır.</p>'+table(['σ',...policies.map(name)],rows)+'<h3>Adaptif − NÖBET farkı (yüzde puan)</h3>'+table(['σ','Fark','%95 GA','Kazanma %','Sonuç'],pairs)+(lib.adaptive_figure?'<img alt="Risk hatası ve tespit oranı" src="data:image/png;base64,'+lib.adaptive_figure+'">':'')+'</div>');
+   const pairs=(lib.adaptive_paired||[]).filter(r=>r.candidate==='adaptive_nobet'&&r.baseline==='hazard_age'&&r.metric==='total_share').map(r=>[num(r.sigma,1),num(r.mean,2),num(r.low,2)+' / '+num(r.high,2),num(r.win_pct,1),+r.low>0?'Adaptif lehine':+r.high<0?'Temel algoritma lehine':'Belirsiz']);
+   $('#science').insertAdjacentHTML('afterbegin','<div class="card"><h2>Adaptif deney arşivi · Bağımsız doğrulama</h2><p>100 yeni tohum (10000–10099), 5 risk-hatası değeri. Aynı 3 İHA, aynı fizik, aynı dışsal ateşleme adayları. İlk arşivden ayrıdır. Planlayıcıya hata tahmini verildiği varsayılır.</p>'+table(['σ',...policies.map(name)],rows)+'<h3>Adaptif NÖBET − temel algoritma farkı (yüzde puan)</h3>'+table(['σ','Fark','%95 GA','Kazanma %','Sonuç'],pairs)+'<p>Temel algoritma = Risk ve Gözetim Yaşı (hazard_age) · Adaptif NÖBET = NÖBET – Adaptif Gözetim (adaptive_nobet)</p>'+(lib.adaptive_figure?'<img alt="Risk hatası ve tespit oranı" src="data:image/png;base64,'+lib.adaptive_figure+'">':'')+'</div>');
  }
+ $('#science').insertAdjacentHTML('afterbegin',`<h1>Deneyler ve analiz</h1><p>Temel arşiv · ${num(a.length,0)} koşu &nbsp; | &nbsp; Adaptif arşiv · ${num(lib.adaptive_count,0)} koşu &nbsp; | &nbsp; Toplam · ${num(a.length+lib.adaptive_count,0)} koşu</p>
+ <p>Arşivlerin senaryoları farklıdır. Karşılaştırmaları her arşivin kendi içinde yapın. Güven aralığı farkın istatistiksel belirsizliğini gösterir. Yüzde puan iki oran arasındaki mutlak farktır.</p>`);
  const chart=$('#chart');chart.onchange=()=>{$('#plot').alt=chart.selectedOptions[0].text;$('#plot').src='data:image/png;base64,'+lib.figures[chart.value]};chart.onchange();
- const condition=$('#condition');condition.onchange=()=>{$('#comparison').innerHTML=table(['Diğer yöntem','n','Puan farkı','%95 GA','NÖBET kazanma %','Avantaj'],lib.paired.filter(x=>x.experiment===condition.value).map(r=>[name(r.reference),r.n,num(r.mean,2),num(r.low,2)+' / '+num(r.high,2),num(r.win_pct),+r.low>0?'NÖBET':+r.high<0?name(r.reference):'Belirsiz']))};condition.onchange();
+ const condition=$('#condition');condition.onchange=()=>{$('#comparison').innerHTML=table(['Diğer yöntem','n','Puan farkı','%95 GA','Temel algoritma kazanma %','Avantaj'],lib.paired.filter(x=>x.experiment===condition.value).map(r=>[name(r.reference),r.n,num(r.mean,2),num(r.low,2)+' / '+num(r.high,2),num(r.win_pct),+r.low>0?'Temel algoritma':+r.high<0?name(r.reference):'Belirsiz']))};condition.onchange();
  downloads($('#downloads'),()=>lib[$('#exportSet').value],'deney')
 }
 function about(){
- $('#about').innerHTML='<div class="hero"><span class="eyebrow">TEAM404 · BURDUR AEROTHON</span><h1>NÖBET</h1><h2>Daha çok İHA değil, daha akıllı nöbet.</h2><p>Hiranur Doğan ve Rüveyda Başboğa</p></div><br><div class="twocol">'+[
- ['Amaç','Sınırlı uçuş süresini kullanarak orman yangınlarının erken fark edilmesine yardımcı olacak gözetim rotalarını karşılaştırmak.'],
- ['Görev planlama','İHA, tahmini tehlike payı ile son ziyaretten beri geçen süreyi çarpar. Yol ve tarama maliyeti ile güvenli dönüş uygunsa öncelikli hücreyi seçer. NÖBET sezgisel bir algoritmadır. Eğitilmiş makine öğrenmesi modeli içermez.'],
- ['Simülasyon','100 km² sentetik ormanda rüzgâr, eğim, yakıt ve kuruluk yangının yayılımını etkiler. Batarya, şarj, yanlış alarm ve dış ihbarlar modellenir. Kısıtlı hava sahasında insanlı müdahale araçlarına öncelik verilir.'],
- ['Deney yöntemi','İlk deney arşivindeki yedi yöntem aynı tohumlarda aynı ormanı ve dışsal ateşleme adaylarını görür. Önceki müdahaleler gerçekleşen yangın sayısını değiştirebilir. İstatistikler tohum düzeyinde eşleştirilmiş Student t aralıklarıyla değerlendirilir.'],
- ['Bilimsel sınırlılıklar','Veriler sentetiktir ve saha verisiyle doğrulanmamıştır. Tek hücre 100 hektardır. Küçük yangınlar hassas temsil edilemez. Geçici kısıtlarda yerde bekleme varsayılır. Bu uygulama gerçek uçuş kontrol sistemi değildir.'],
- ['NÖBET 2.0','Belirsizlik artınca tahmini risk dağılımı tekdüze dağılıma yaklaştırılır; gözetim yaşı daha ağırlıklı hale gelir. Hata tahmininin kusurlu olabileceği ayrı deneylerle sınanır. Risk katsayısı sezgisel, gerçek saha verisiyle kalibre edilmemiştir.'],['Teknoloji ve gelecek','Python, NumPy, Streamlit ve Canvas ile geliştirildi. Gelecekte daha ince hücreler, sahadan doğrulanmış risk verileri, şarj planlama ve sensör füzyonu araştırılabilir.']
- ].map(([a,b])=>'<article class="card"><h3>'+a+'</h3><p>'+b+'</p></article>').join('')+'</div>'
+ $('#about').innerHTML=`<div class="hero"><span class="eyebrow">TEAM404 · Burdur Aerothon · Havacılık Teknolojileri</span>
+ <h1>NÖBET – Orman Yangınlarının Erken Tespiti İçin Adaptif İHA Gözetim ve Görev Planlama Sistemi</h1>
+ <h2>Daha akıllı gözetim, daha erken tespit.</h2><p>Hiranur Doğan ve Rüveyda Başboğa</p></div>
+ <div class="card"><h2>Amaç ve çalışma biçimi</h2>
+ <p>NÖBET, mevcut İHA filosunun görevlerini daha verimli planlayarak orman yangınlarının erken fark edilmesine yardımcı olmayı amaçlar. Sistem yangın söndürmez.</p>
+ <ol><li>Tahmini yangın riskini değerlendirir.</li><li>Her bölgenin son kontrolünden beri geçen süreyi hesaplar.</li>
+ <li>Dışarıdan verilen belirsizlik tahmini arttıkça riskin ağırlığını azaltır. Gerçek hatayı ve yangın konumlarını önceden bilmez.</li>
+ <li>Uçuş ve tarama sürelerini, bataryayı, dönüş rezervini ve hava sahası kısıtlarını değerlendirir.</li><li>Uygun gözetim hedefini seçer.</li></ol></div>
+ <div class="twocol"><div class="card"><h2>Bilimsel sınırlılıklar</h2>
+ <p>Veriler sentetiktir. Saha doğrulaması yapılmadı. Risk belirsizliği katsayısı gerçek saha verileriyle henüz kalibre edilmedi.</p>
+ <p>Her hücre 1 km² olduğundan küçük yangınlar hassas biçimde modellenemez. Sınırlı filo, batarya ve şarj süreleri kesintisiz gözetimi engeller. Tüm yangınların tespiti garanti edilmez.</p>
+ <p>NÖBET adaptif sezgisel bir görev planlama algoritmasıdır. Eğitilmiş bir makine öğrenmesi modeli kullanılmaz.</p></div>
+ <div class="card"><h2>Gelecekteki hedefler</h2><ul><li>Risk tahminini gerçek yangın kayıtlarıyla kalibre etmek</li>
+ <li>Mevcut İHA filolarıyla entegrasyon sağlamak</li><li>Termal kamera, uydu ve gözetleme kuleleriyle birlikte çalışmak</li>
+ <li>Orman modelinin çözünürlüğünü artırmak</li><li>Burdur ve Akdeniz bölgesinde kontrollü saha pilotu yapmak</li></ul></div></div>`;
 }
 function mount(args){
  if(!ready){lib=args.dataset;controls();$('#loading').hidden=true;$('main').hidden=false;ready=true}
