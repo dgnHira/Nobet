@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NÖBET 2.0 · TEAM404</title><link rel="icon" href="data:,"><link rel="stylesheet" href="./style.css"></head>
+<body>
+<header><div class="brand"><svg width="47" height="47" viewBox="0 0 64 64" fill="none" stroke="#f7984b" stroke-width="3.6"><path d="M5 17 32 4l27 13v16Q55 48 32 60 9 48 5 33Z"/><path d="M32 13 19 31h6l-9 11h32l-9-11h6Z" fill="#f7984b" stroke-linejoin="round"/><path d="M32 39v12M8 24l9 4m39-4-9 4"/></svg><div><b>NÖBET 2.0</b><small>ORMAN GÖZETİM SİSTEMİ</small></div></div>
+<nav><button data-page="live" class="sel"><i data-icon="radar"></i>Simülasyon</button><button data-page="science"><i data-icon="chart"></i>Deneyler</button><button data-page="about"><i data-icon="info"></i>Proje hakkında</button></nav>
+<div class="team"><em></em>TEAM404</div></header>
+<div id="loading">Ortak senaryo ve deney arşivi yükleniyor…</div>
+<main hidden>
+<section id="live">
+<aside>
+<div class="section"><i data-icon="sliders"></i> Senaryo ayarları</div>
+<form id="setup">
+<h4>GÖREV YÖNTEMLERİ</h4>
+<label><span class="sideTag">A</span> Sol harita<select id="left"></select></label>
+<label><span class="sideTag orange">B</span> Sağ harita<select id="right"></select></label>
+<h4>FİLO VE ÇEVRE</h4><div id="fields"></div>
+<button id="start" class="primary"><i data-icon="play"></i>Simülasyonu başlat</button>
+<div id="status" role="status"></div>
+</form>
+<p class="sidefoot">Sentetik orman · 100 km²<br>Her hücre 1 km² · Zaman adımı 2 dk</p>
+</aside>
+<div class="workspace">
+<div class="headline"><div><h1>Gözetim merkezi</h1><div id="params"></div></div>
+<div class="switch" id="layers"><button data-layer="fire" class="sel"><i data-icon="flame"></i>Yangın</button><button data-layer="risk">Risk</button><button data-layer="age">Gözetim yaşı</button></div></div>
+<div class="maps" id="maps"></div>
+<div class="legend" id="legend"></div>
+<div class="playbar"><button id="toggle" title="Oynat veya duraklat"></button><button id="reset" aria-label="Sıfırla" title="Sıfırla"><i data-icon="reset"></i></button><div class="clock"><strong id="time"></strong><small id="day"></small></div>
+<input type="range" id="timeline" min="0" value="0" aria-label="Zaman çizelgesi">
+<span id="elapsed"></span><button id="speed" title="Oynatma hızını değiştir">1×</button></div>
+<div class="notice"><i data-icon="info"></i>Gerçek yangın konumlarını izleyici görür. Planlayıcı tespit öncesinde bu konumları bilmez.</div>
+<div id="detail"><div class="tabs"><button data-tab="fleet" class="sel">İHA filosu</button><button data-tab="metrics">Performans</button><button data-tab="decisions">Karar gerekçesi</button><button data-tab="log">Olay günlüğü</button></div><div id="content"></div></div>
+</div></section>
+<section id="science" hidden></section><section id="about" hidden></section>
+</main>
+<footer>NÖBET <span>Daha çok İHA değil, daha akıllı nöbet.</span><b>TEAM404</b></footer>
+<script src="./app.js"></script></body></html>

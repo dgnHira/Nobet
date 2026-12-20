@@ -1,0 +1,7 @@
+﻿.pw/
+chrome_profile/
+chrome_profile_final/
+__pycache__/
+*.pyc
+*.zip
+screenshots/

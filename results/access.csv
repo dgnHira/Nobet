@@ -1,0 +1,29 @@
+method,class,size,sum,mean
+age_only,dönüş hattı kapalı,63,46,0.7301587301587301
+age_only,gün boyu taranmadı,50,41,0.82
+age_only,gün içinde tarandı,703,406,0.577524893314367
+age_only,yasak,39,32,0.8205128205128205
+fixed,dönüş hattı kapalı,63,47,0.746031746031746
+fixed,gün boyu taranmadı,164,126,0.7682926829268293
+fixed,gün içinde tarandı,588,350,0.5952380952380952
+fixed,yasak,38,32,0.8421052631578947
+hazard_age,dönüş hattı kapalı,63,44,0.6984126984126984
+hazard_age,gün boyu taranmadı,247,189,0.7651821862348178
+hazard_age,gün içinde tarandı,510,252,0.49411764705882355
+hazard_age,yasak,39,35,0.8974358974358975
+random,dönüş hattı kapalı,63,46,0.7301587301587301
+random,gün boyu taranmadı,176,121,0.6875
+random,gün içinde tarandı,573,354,0.6178010471204188
+random,yasak,39,33,0.8461538461538461
+risk_interval,dönüş hattı kapalı,63,45,0.7142857142857143
+risk_interval,gün boyu taranmadı,553,389,0.7034358047016275
+risk_interval,gün içinde tarandı,209,46,0.22009569377990432
+risk_interval,yasak,39,33,0.8461538461538461
+risk_only,dönüş hattı kapalı,63,48,0.7619047619047619
+risk_only,gün boyu taranmadı,654,498,0.7614678899082569
+risk_only,gün içinde tarandı,101,32,0.31683168316831684
+risk_only,yasak,38,34,0.8947368421052632
+weighted_sum,dönüş hattı kapalı,63,47,0.746031746031746
+weighted_sum,gün boyu taranmadı,364,270,0.7417582417582418
+weighted_sum,gün içinde tarandı,390,188,0.48205128205128206
+weighted_sum,yasak,39,33,0.8461538461538461
