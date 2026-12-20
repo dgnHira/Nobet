@@ -2,6 +2,12 @@
 import argparse
 import sys
 from pathlib import Path
+import dashboard
+
+# Streamlit can keep the previous dashboard module during a live update.
+if getattr(dashboard, "ARCHIVE_SCHEMA", 0) < 2:
+    from importlib import reload
+    reload(dashboard)
 from dashboard import DEFAULT, encode, library, simulate
 
 UI=Path(__file__).parent.resolve()/"ui"

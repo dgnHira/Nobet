@@ -14,6 +14,7 @@ import sim
 ROOT = Path(__file__).resolve().parent
 METHODS = dict(zip(sim.METHODS, ('Sabit rota', 'Rastgele', 'Yalnızca risk', 'Aralıklı risk', 'Yalnızca gözetim yaşı', 'Ağırlıklı toplam', 'Risk ve Gözetim Yaşı', 'NÖBET – Adaptif Gözetim')))
 # Başlangıç, alt ve üst sınır, artış, kullanıcı etiketi
+ARCHIVE_SCHEMA = 2
 FIELDS = {
     "n_drones": (3, 1, 12, 1, "İHA sayısı"),
     "wind_kmh": (30, 0, 90, 1, "Rüzgâr · km/sa"),
